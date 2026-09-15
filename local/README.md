@@ -20,11 +20,10 @@ catalog: `silver.customers`, `silver.products`, `silver.orders`,
 `gold.daily_sales`, and `gold.customer_summary`. Iceberg manages each table's
 `data/` and `metadata/` objects below `s3://airflow-lab/iceberg/warehouse/`.
 
-After it succeeds, run `trino_daily_sales` to create
-`iceberg.gold.trino_daily_sales` through Trino. Query Trino from the host:
+After it succeeds, query the Iceberg result through Trino from the host:
 
 ```sh
-docker compose -f local/compose.yaml exec trino trino --execute 'SELECT * FROM iceberg.gold.trino_daily_sales LIMIT 10'
+docker compose -f local/compose.yaml exec trino trino --execute 'SELECT * FROM iceberg.gold.daily_sales LIMIT 10'
 ```
 
 Open Airflow at `http://localhost:8080` with `admin` / `admin`; Trino is at

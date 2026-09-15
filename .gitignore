@@ -1,6 +1,8 @@
 .env
 local/.env
 local/logs/
+log/*
+!log/.gitkeep
 data/source_a/
 AGENT.md
 AGENTS.md
