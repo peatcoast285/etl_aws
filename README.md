@@ -4,6 +4,10 @@ A local data-engineering lab built with Airflow, LocalStack Pro, Glue/Spark,
 Iceberg, and Trino. It processes a small public Olist retail sample into
 Parquet-backed silver and gold Iceberg tables.
 
+Lab DAGs live in `dags/lab/<pipeline>/`; reusable Airflow and Spark code is
+the installable `qt_data_pipeline` package under `src/`. Each DAG is kept thin
+and its pipeline configuration is separate.
+
 ## Prerequisites
 
 - Docker Desktop running

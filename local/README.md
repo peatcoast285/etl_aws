@@ -35,6 +35,6 @@ docker compose -f local/compose.yaml run --rm --no-deps --entrypoint pytest airf
 ```
 
 Task logs are written to LocalStack S3 at `s3://airflow-lab/airflow-logs` and
-buffered locally in `airflow/logs/` (ignored by Git). Stop services with
+buffered locally in `local/logs/` (ignored by Git). Stop services with
 `docker compose -f local/compose.yaml down`. Add `-v` only when resetting the
 local Airflow database and LocalStack data is intentional.

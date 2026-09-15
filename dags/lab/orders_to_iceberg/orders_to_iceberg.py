@@ -2,9 +2,11 @@ from pendulum import datetime
 
 from airflow import DAG
 from airflow.operators.empty import EmptyOperator
+from lab.orders_to_iceberg.config import DAG_ID
+
 
 with DAG(
-    dag_id="orders_to_iceberg",
+    dag_id=DAG_ID,
     start_date=datetime(2024, 1, 1, tz="UTC"),
     schedule=None,
     catchup=False,

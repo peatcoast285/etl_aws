@@ -29,7 +29,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
   airflow-init:
-    build: ../airflow
+    build: &airflow-build
+      context: ..
+      dockerfile: docker/Dockerfile
     image: airflow-lab:local
     environment: &airflow-env
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -40,17 +42,16 @@ services:
       AIRFLOW__LOGGING__REMOTE_LOG_CONN_ID: aws_logs
       AIRFLOW_CONN_AWS_LOGS: aws://test:test@/?region_name=us-east-1&endpoint_url=http%3A%2F%2Flocalstack%3A4566
       AIRFLOW_CONN_AWS_LOCALSTACK: aws://test:test@/?region_name=us-east-1&endpoint_url=http%3A%2F%2Flocalstack%3A4566
+      AIRFLOW_VAR_PIPELINE_RUNTIME: '{"source_bucket":"airflow-lab","warehouse_uri":"s3://airflow-lab/iceberg/warehouse","catalog_name":"glue_catalog","source_prefix":"s3://airflow-lab/source_a","glue_role_arn":"arn:aws:iam::000000000000:role/local-glue-role","endpoint_url":"http://localstack:4566","aws_access_key_id":"test","aws_secret_access_key":"test"}'
     user: "${AIRFLOW_UID:-50000}:0"
     depends_on:
       postgres:
         condition: service_healthy
     volumes: &airflow-volumes
-      - ../airflow/dags:/opt/airflow/dags
-      - ../airflow/plugins:/opt/airflow/plugins:ro
-      - ../airflow/tests:/opt/airflow/tests:ro
-      - ../airflow/logs:/opt/airflow/logs
+      - ../dags:/opt/airflow/dags:ro
+      - ../tests:/opt/airflow/tests:ro
+      - ./logs:/opt/airflow/logs
       - ../data:/opt/airflow/data:ro
-      - ../spark:/opt/airflow/spark:ro
     entrypoint: /bin/bash
     command:
       - -c
@@ -60,7 +61,7 @@ services:
         airflow users list | grep -q admin)
 
   airflow-webserver:
-    build: ../airflow
+    build: *airflow-build
     image: airflow-lab:local
     command: webserver
     environment: *airflow-env
@@ -75,7 +76,7 @@ services:
       - "8080:8080"
 
   airflow-scheduler:
-    build: ../airflow
+    build: *airflow-build
     image: airflow-lab:local
     command: scheduler
     environment: *airflow-env

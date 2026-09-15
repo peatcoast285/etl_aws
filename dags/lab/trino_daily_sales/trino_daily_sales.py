@@ -5,13 +5,7 @@ from pendulum import datetime
 
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-
-
-SQL = """
-CREATE OR REPLACE TABLE iceberg.gold.trino_daily_sales AS
-SELECT order_date, order_count, item_count, gross_sales
-FROM iceberg.gold.daily_sales
-"""
+from lab.trino_daily_sales.config import DAG_ID, SQL
 
 
 def execute_trino_sql() -> None:
@@ -31,7 +25,7 @@ def execute_trino_sql() -> None:
 
 
 with DAG(
-    dag_id="trino_daily_sales",
+    dag_id=DAG_ID,
     start_date=datetime(2024, 1, 1, tz="UTC"),
     schedule=None,
     catchup=False,

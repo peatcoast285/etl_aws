@@ -1,6 +1,6 @@
 import sys
 
-from pyspark.sql import SparkSession, functions as F
+from pyspark.sql import SparkSession
 
 
 def argument(name: str) -> str:
@@ -15,20 +15,23 @@ def main() -> None:
     warehouse = argument("--warehouse")
     catalog = argument("--catalog-name")
     source = argument("--source-prefix")
+    endpoint = argument("--endpoint-url")
+    access_key = argument("--aws-access-key-id")
+    secret_key = argument("--aws-secret-access-key")
     spark = (
         SparkSession.builder
         .config(f"spark.sql.catalog.{catalog}", "org.apache.iceberg.spark.SparkCatalog")
         .config(f"spark.sql.catalog.{catalog}.catalog-impl", "org.apache.iceberg.aws.glue.GlueCatalog")
         .config(f"spark.sql.catalog.{catalog}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
         .config(f"spark.sql.catalog.{catalog}.warehouse", warehouse)
-        .config(f"spark.sql.catalog.{catalog}.glue.endpoint", "http://localstack:4566")
-        .config(f"spark.sql.catalog.{catalog}.s3.endpoint", "http://localstack:4566")
+        .config(f"spark.sql.catalog.{catalog}.glue.endpoint", endpoint)
+        .config(f"spark.sql.catalog.{catalog}.s3.endpoint", endpoint)
         .config(f"spark.sql.catalog.{catalog}.s3.path-style-access", "true")
         .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
-        .config("spark.hadoop.fs.s3a.endpoint", "http://localstack:4566")
+        .config("spark.hadoop.fs.s3a.endpoint", endpoint)
         .config("spark.hadoop.fs.s3a.path.style.access", "true")
-        .config("spark.hadoop.fs.s3a.access.key", "test")
-        .config("spark.hadoop.fs.s3a.secret.key", "test")
+        .config("spark.hadoop.fs.s3a.access.key", access_key)
+        .config("spark.hadoop.fs.s3a.secret.key", secret_key)
         .getOrCreate()
     )
     for namespace in ("silver", "gold"):
