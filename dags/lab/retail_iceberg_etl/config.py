@@ -14,7 +14,11 @@ glue_job = GlueJobConfig(
         "--warehouse": RUNTIME + ".warehouse_uri }}",
         "--catalog-name": RUNTIME + ".catalog_name }}",
         "--source-prefix": RUNTIME + ".source_prefix }}",
-        "--endpoint-url": RUNTIME + ".endpoint_url }}",
+        "--endpoint-url": RUNTIME + ".glue_endpoint_url }}",
+        "--jdbc-uri": RUNTIME + ".jdbc_uri }}",
+        "--jdbc-user": RUNTIME + ".jdbc_user }}",
+        "--jdbc-password": RUNTIME + ".jdbc_password }}",
+        "--target-file-size-bytes": RUNTIME + ".target_file_size_bytes }}",
         "--aws-access-key-id": RUNTIME + ".aws_access_key_id }}",
         "--aws-secret-access-key": RUNTIME + ".aws_secret_access_key }}",
     },
@@ -24,12 +28,13 @@ glue_job = GlueJobConfig(
         "NumberOfWorkers": 2,
         "DefaultArguments": {
             "--datalake-formats": "iceberg",
+            "--extra-jars": RUNTIME + ".jdbc_driver_s3_uri }}",
             "--conf": (
                 "spark.driver.extraJavaOptions=-Daws.endpointUrl="
                 + RUNTIME
-                + ".endpoint_url }} -Daws.endpointUrl.glue="
+                + ".glue_endpoint_url }} -Daws.endpointUrl.glue="
                 + RUNTIME
-                + ".endpoint_url }}"
+                + ".glue_endpoint_url }}"
             ),
         },
     },

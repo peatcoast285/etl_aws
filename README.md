@@ -11,13 +11,15 @@ and its pipeline configuration is separate.
 ## Prerequisites
 
 - Docker Desktop running
-- A LocalStack Pro auth token in `local/.env` (copy `local/.env.example`)
+- The sibling `infra_qt_data` repository with `local/.env` configured
 
 ## Start
 
 ```sh
 python scripts/prepare_source_data.py
-docker compose -f local/compose.yaml up --build -d
+cd ../infra_qt_data
+make up
+make airflow-up
 ```
 
 Open Airflow at `http://localhost:8080` (`admin` / `admin`) and trigger
@@ -35,10 +37,13 @@ jdbc:trino://127.0.0.1:8081/iceberg/gold
 
 Use any username (for example, `dbeaver`) and no password.
 
+This workflow is local semantic verification only. It does not establish AWS
+runtime verification.
+
 ## Verify
 
 ```sh
-docker compose -f local/compose.yaml exec trino trino \
+docker compose -p qt-data-platform --env-file local/.env -f local/compose.yaml exec trino trino \
   --execute 'SELECT * FROM iceberg.gold.daily_sales LIMIT 10'
 ```
 
