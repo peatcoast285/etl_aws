@@ -1,1 +1,0 @@
-"""Environment-agnostic pipeline configuration."""

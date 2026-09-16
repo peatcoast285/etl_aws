@@ -1,4 +1,6 @@
-FROM apache/airflow:2.10.5-python3.12
+FROM apache/airflow:3.3.1-python3.12
+
+ENV PYTHONPATH=/opt/airflow/dags
 
 COPY docker/requirements.txt /requirements.txt
 RUN pip install --no-cache-dir -r /requirements.txt

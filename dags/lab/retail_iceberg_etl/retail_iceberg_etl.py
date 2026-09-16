@@ -3,9 +3,9 @@ from pathlib import Path
 from pendulum import datetime
 
 from airflow import DAG
-from airflow.operators.python import PythonOperator
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
+from airflow.providers.standard.operators.python import PythonOperator
 from lab.retail_iceberg_etl.config import DAG_ID, SOURCE_BUCKET, glue_job
 
 
