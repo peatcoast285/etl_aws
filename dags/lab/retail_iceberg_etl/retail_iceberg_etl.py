@@ -7,6 +7,7 @@ from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
 from airflow.providers.standard.operators.python import PythonOperator
 from lab.retail_iceberg_etl.config import DAG_ID, SOURCE_BUCKET, glue_job
+from qt_data_pipeline.airflow.openlineage import publish_retail_lineage
 from qt_data_pipeline.airflow.trino import validate_daily_sales
 
 
@@ -57,5 +58,14 @@ with DAG(
             "minimum_rows": "{{ var.json.pipeline_runtime.minimum_rows }}",
         },
     )
+    publish_lineage = PythonOperator(
+        task_id="publish_openlineage",
+        python_callable=publish_retail_lineage,
+        op_kwargs={
+            "endpoint": "{{ var.json.pipeline_runtime.datahub_endpoint }}",
+            "run_id": "{{ run_id }}",
+            "event_time": "{{ ts }}",
+        },
+    )
 
-    stage >> transform >> validate
+    stage >> transform >> validate >> publish_lineage
