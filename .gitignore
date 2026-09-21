@@ -8,3 +8,4 @@ AGENT.md
 AGENTS.md
 __pycache__/
 *.py[cod]
+.agents/
