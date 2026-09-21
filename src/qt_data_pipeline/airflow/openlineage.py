@@ -1,4 +1,5 @@
 import json
+import uuid
 from urllib.request import Request, urlopen
 
 
@@ -10,7 +11,7 @@ def publish_retail_lineage(endpoint: str, run_id: str, event_time: str) -> None:
         "eventType": "COMPLETE",
         "eventTime": event_time,
         "producer": "https://github.com/peatcoast285/poc_qt_spark",
-        "run": {"runId": run_id},
+        "run": {"runId": str(uuid.uuid5(uuid.NAMESPACE_URL, run_id))},
         "job": {"namespace": "airflow", "name": "retail_iceberg_etl"},
         "inputs": [
             {"namespace": "s3://airflow-lab", "name": f"source_a/{dataset}"}
