@@ -42,7 +42,10 @@ with DAG(
     stage = PythonOperator(
         task_id="stage_source_a",
         python_callable=stage_source_data,
-        op_kwargs={"bucket_name": SOURCE_BUCKET},
+        op_kwargs={
+            "bucket_name": SOURCE_BUCKET,
+            "ds": "{{ (dag_run.logical_date or dag_run.start_date).strftime('%Y-%m-%d') }}",
+        },
     )
     transform = GlueJobOperator(
         task_id="transform_to_iceberg",
