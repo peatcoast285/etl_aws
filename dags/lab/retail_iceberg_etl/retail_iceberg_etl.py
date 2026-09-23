@@ -67,7 +67,7 @@ with DAG(
         op_kwargs={
             "endpoint": "{{ var.json.pipeline_runtime.datahub_endpoint }}",
             "run_id": "{{ run_id }}",
-            "event_time": "{{ ts }}",
+            "event_time": "{{ (dag_run.logical_date or dag_run.start_date).isoformat() }}",
         },
     )
 
