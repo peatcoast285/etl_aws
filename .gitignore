@@ -1,11 +1,23 @@
+# Environment files
 .env
 local/.env
+
+# Local runtime data
 local/logs/
 log/*
 !log/.gitkeep
+
+# Generated fixtures
 data/source_a/
-AGENT.md
-AGENTS.md
+
+# Python cache
 __pycache__/
 *.py[cod]
+
+# Agent files
+AGENT.md
+AGENTS.md
+CLAUDE.md
 .agents/
+.claude/
+.spec/
