@@ -11,13 +11,13 @@ and its pipeline configuration is separate.
 ## Prerequisites
 
 - Docker Desktop running
-- The sibling `infra_qt_data` repository with `local/.env` configured
+- The sibling `infra_qt` repository with `local/.env` configured
 
 ## Start
 
 ```sh
 python scripts/prepare_source_data.py
-cd ../infra_qt_data
+cd ../infra_qt
 make up
 make airflow-up
 ```

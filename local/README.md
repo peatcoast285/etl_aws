@@ -1,9 +1,9 @@
 # Local development
 
-The complete local runtime is owned by the sibling `infra_qt_data` repository:
+The complete local runtime is owned by the sibling `infra_qt` repository:
 
 ```sh
-cd ../infra_qt_data
+cd ../infra_qt
 make up
 make airflow-up
 ```
@@ -35,5 +35,5 @@ docker compose -f local/compose.yaml run --rm --no-deps --entrypoint pytest airf
 ```
 
 Task logs are written to LocalStack S3 at `s3://airflow-lab/airflow-logs`.
-Use `make down` from `infra_qt_data` for normal shutdown and `make reset` only
+Use `make down` from `infra_qt` for normal shutdown and `make reset` only
 when deleting the local state is intentional.
