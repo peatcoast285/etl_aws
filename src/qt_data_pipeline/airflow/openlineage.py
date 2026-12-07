@@ -10,7 +10,7 @@ def publish_retail_lineage(endpoint: str, run_id: str, event_time: str) -> None:
     payload = {
         "eventType": "COMPLETE",
         "eventTime": event_time,
-        "producer": "https://github.com/peatcoast285/poc_qt_spark",
+        "producer": "https://github.com/peatcoast285/etl_aws",
         "run": {"runId": str(uuid.uuid5(uuid.NAMESPACE_URL, run_id))},
         "job": {"namespace": "airflow", "name": "retail_iceberg_etl"},
         "inputs": [
