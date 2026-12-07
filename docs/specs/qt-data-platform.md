@@ -1,6 +1,6 @@
 # QT Data Platform Repository and Infrastructure Specification
 
-Status: specification complete; implementation intentionally deferred
+Status: specification complete. The platform owner authorized the local-only Terraform phase (tasks #11/#12, apply against LocalStack) on 2026-10-03, and extended it to task #13 (local-only PostgreSQL/catalog controls: local PostgreSQL 17 with self-signed TLS, migration of local apps to per-application databases and roles, local data disposable) on 2026-10-03. Task #14 is authorized local-only on 2026-10-03: the data-platform EKS cluster definition is applied to LocalStack Pro EKS, while application workloads stay on the script-managed k3d clusters. AWS deployment phases remain future design and are not yet authorized.
 
 This specification consolidates the decisions from the infrastructure and repository-layout design sessions. It is intended to be published to the project issue tracker with the `ready-for-agent` label once that tracker and its triage vocabulary are configured.
 
@@ -18,7 +18,7 @@ The data-pipeline repository will contain thin Airflow DAGs, reusable Python mod
 
 Each AWS environment will use one VPC, two EKS clusters, one PostgreSQL RDS instance, one Iceberg warehouse bucket, and one platform bucket. AWS Glue will be the only Iceberg writer. Trino will provide read-only querying. Iceberg will use a JDBC catalog stored in PostgreSQL, while DataHub will provide discovery and lineage rather than acting as the table catalog.
 
-Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terraform will be written for real AWS deployment and validated locally, but will remain explicitly marked AWS-runtime-unverified until an AWS dev smoke test is completed. Production promotion will reuse the exact artifacts proven in dev.
+Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. The current Terraform phase is written for and applied to LocalStack only; no real AWS resources are available or in scope. Everything applied against LocalStack remains explicitly marked AWS-runtime-unverified until an AWS dev smoke test is completed, but lack of AWS evidence does not block local task acceptance: LocalStack acceptance replaces any real-AWS-apply prerequisite for tasks #11/#12. Production promotion is future design and will reuse the exact artifacts proven in dev.
 
 ## User Stories
 
@@ -118,8 +118,9 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 - The old roadmap is retained as clearly marked legacy documentation.
 - Old directory paths are removed after the new layout passes migration checks; no permanent symlinks or wrappers are added.
 
-### AWS environments and networking
+### AWS environments and networking (future design — not current acceptance)
 
+- This section describes the future AWS cloud architecture. It is retained as the design contract for a later, separately authorized phase and is not part of the current LocalStack-only acceptance criteria. Current local acceptance is defined in "Local development and operational boundaries".
 - AWS Region is US East (N. Virginia).
 - Dev and prod are initially deployed in one AWS account but use separate VPCs, KMS keys, IAM roles, buckets, clusters, databases, and CI roles. Modules remain portable to separate accounts.
 - Dev uses CIDR `10.10.0.0/16`, two availability zones, and one NAT Gateway.
@@ -145,7 +146,7 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 
 - Each environment has one warehouse bucket and one platform bucket. A shared Terraform state bucket is separate, for five AWS buckets total.
 - Bucket names contain project, environment, account ID, and purpose, but omit the region suffix.
-- LocalStack uses only dev warehouse, dev platform, and state buckets with its fixed local account ID.
+- LocalStack uses only dev warehouse, dev platform, and state buckets with its fixed local account ID. These are new foundation resources isolated from the existing `airflow-lab` lab bucket, which remains untouched by Terraform.
 - Warehouse buckets contain Iceberg-managed objects under one warehouse prefix. There is no separate raw bucket or generic CSV zone.
 - Platform buckets contain Airflow task logs, versioned Glue jobs, Glue temporary files and Spark UI events, releases, and audit logs.
 - All buckets use versioning, block public access, KMS encryption, and project/environment/owner/classification tags.
@@ -222,12 +223,16 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 
 - Terraform uses conventional modules and environment roots without Terragrunt.
 - Terraform version is 1.16.1 and the AWS provider constraint is `~> 6.62`. Provider locks are committed.
-- Thin local modules compose pinned upstream AWS modules for networking, storage, PostgreSQL, EKS, workload identity, GitHub OIDC, and budgets.
-- Each environment has foundation, data-platform, and management-platform state. State readers are read-only across layers.
-- Bootstrap first creates the encrypted state bucket from local state and then migrates bootstrap state into the same bucket under a separate key.
-- S3 native lock files are used; no separate lock database is created.
-- Committed environment variable files contain no secrets. Account ID, administrative CIDRs, budget values, email recipients, and credentials are required external inputs.
+- Current-phase Terraform is confined to LocalStack: the AWS provider is configured with explicit local `endpoints` overrides, `s3_use_path_style = true`, and `skip_metadata_api_check`; credentials are dummy static values and the account ID is LocalStack's fixed `000000000000`. Credential/account handling permits exactly two confined alternatives: either set `skip_credentials_validation` and `skip_requesting_account_id`, or perform explicit account verification through local STS against the local endpoints using the fixed dummy credentials and `allowed_account_ids = ["000000000000"]`. Both alternatives remain local-only: STS verification must target the LocalStack endpoint, must never reach real AWS, and does not relax the endpoint, backend, or no-AWS-fallback confinement. No configuration may resolve to a real AWS endpoint or require real AWS credentials.
+- The state backend is likewise confined: the S3 backend points at the LocalStack endpoint only, with the same dummy credentials and no real-AWS fallback.
+- Bootstrap first creates the encrypted state bucket from local state and then migrates bootstrap state into the same bucket under a separate key. This bootstrap migration runs locally against LocalStack S3; it must not touch the existing `airflow-lab` warehouse bucket or lab data, which remain untouched. New Terraform state and dev foundation resources live in isolated buckets/keys.
+- S3 native lock files are used; no separate lock database is created. Local validation includes a zero-change plan after state migration (plan output shows no adds, changes, or destroys) and a recovery check that restores an exact S3 object version of the Terraform state, then verifies state lineage and serial number and a zero-change plan. Pinned Terraform and provider versions from the committed lock file remain an independent requirement.
+- Committed environment variable files contain no secrets. Account ID, administrative CIDRs, budget values, email recipients, and credentials are required external inputs for the future AWS phase only; the local phase uses fixed dummy values. Local dummy supplied inputs and future real deployment inputs are explicitly distinct: local dummy values (for example fixed account `000000000000`, dummy budget amount, dummy notification email) are supplied to exercise variable plumbing and contract tests locally and carry no operational meaning, while real deployment inputs remain mandatory for any future AWS apply. Supplying local dummy inputs does not waive the budget input contract: the task #12 acceptance requirement that budget amount is a positive mandatory number, the notification email is non-empty and valid, and all four alert thresholds (50 percent actual, 80 percent forecast, 100 percent actual, 120 percent actual) are configured remains testable locally through the native mocked contract tests required in "Testing Decisions".
+- Future dev/prod environment values (sizes, CIDRs, retention, budgets) are preserved in this specification and in committed configuration as contracts. Future AWS deployments using these values are unapplied. In the current phase, local dev configuration is exercised against LocalStack where supported, and prod variants are validated statically (format, validation, lint, scan) or through mocks.
+- Thin local modules composing pinned upstream AWS modules for networking, storage, PostgreSQL, EKS, workload identity, GitHub OIDC, and budgets are future AWS-phase policy, not a requirement to overbuild the local phase. In the current phase, LOCAL roots may use minimal direct provider resources without introducing a new generic module framework.
+- Each environment has foundation, data-platform, and management-platform state. State readers are read-only across layers. In the current phase the bootstrap root and then the dev foundation root are applied, both confined to LocalStack.
 - Validation includes formatting, Terraform validation and tests, linting, and configuration vulnerability scanning. Policy engines, infrastructure cost tooling, and broad integration-test frameworks are deferred until evidence requires them.
+- Of the identity and GitOps decisions below, ECR repositories and the networking/audit APIs that LocalStack supports can be applied locally in the current phase. Decisions that depend on real AWS workload identities or controllers (Pod Identity, OIDC roles, IAM Identity Center, Argo CD) remain future AWS-phase design covered locally by static checks; no emulator parity is claimed.
 - Workloads use EKS Pod Identity with narrow roles. Node roles are minimal and instances enforce IMDSv2 with hop limit one.
 - Separate GitHub OIDC roles cover planning, dev apply, prod apply, and artifact publication. Trust policies are scoped by repository, branch, and environment.
 - Human access uses IAM Identity Center, EKS Access Entries, MFA, and a documented emergency role.
@@ -266,8 +271,9 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 
 - Docker Compose runs LocalStack Pro and external PostgreSQL. Applications run on two k3d clusters in the full profile.
 - The core profile starts LocalStack, PostgreSQL, the data cluster, Airflow, and Trino. The full profile adds DataHub, OpenSearch, the management cluster, observability, and Argo CD.
-- LocalStack scope is limited to supported S3, Glue, Secrets Manager, KMS, identity/token, and CloudWatch Logs APIs. EKS and RDS are represented by k3d and PostgreSQL rather than emulated AWS resources.
-- Local Terraform covers APIs supported by the emulator. Real AWS roots receive static validation locally and are not described as locally applied.
+- LocalStack scope covers supported S3, Glue, Secrets Manager, KMS, identity/token, and CloudWatch Logs APIs, and may expand only for supported foundation APIs (for example IAM, S3control, EC2, CloudTrail, ECR). AWS Budgets is unsupported by the emulator, so Budgets resources are disabled during local apply; this is an emulator capability limitation only and is not a waiver of the budget input contract. Budget input behavior must still be covered by the native mocked contract tests required in "Testing Decisions" (positive mandatory amount, non-empty valid email, and all four thresholds 50 actual/80 forecast/100 actual/120 actual, including prod variants). RDS is represented by external PostgreSQL rather than an emulated instance. EKS cluster definitions (cluster, managed node groups, access entries, pod identity associations, add-ons) are applied to LocalStack Pro EKS, which runs its own k3s cluster; application workloads remain on the script-managed k3d clusters, and settings the emulator cannot apply (for example node-group launch templates) are covered by native mocked tests.
+- Local Terraform applies against LocalStack only. Where an API used by task #12 is not supported by the emulator, coverage is made explicit through mocks or static checks, and the unsupported API is listed as such. Static-only API coverage documents that an API is unsupported; it does not waive the budget input contract tests, which must run as native mocked Terraform tests regardless of emulator support. The emulator provides no network isolation, no cost alert delivery, and no IAM, KMS, or TLS parity with AWS; none of these may be claimed from local runs.
+- Real AWS roots, when they exist later, receive static validation locally and are never described as locally applied. In the current phase there is no real AWS root to apply, and none is required for task #11/#12 acceptance. No local acceptance requirement depends on a pre-existing AWS account CloudTrail or any other AWS operational prerequisite; those are deferred to the AWS phase. Local operation coverage belongs to local auditing and configuration checks against the emulator.
 - Local acceptance starts Glue through the emulated API, reads generated fixtures, commits through the JDBC catalog, writes Iceberg to S3, queries through Trino, and retrieves logs.
 - Local and cloud use the same Glue script artifact. Endpoint, warehouse, database, and credential configuration varies by environment.
 - Each repository has an ignored local environment file and a committed example. Secrets are not copied between the two repositories.
@@ -292,7 +298,7 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 - Versions are pinned exactly; `latest` is not used for deployable dependencies.
 - Security and patch review occurs monthly, planned upgrades quarterly, and critical fixes immediately.
 - AWS-only controllers are disabled or substituted locally rather than mocked with custom implementations.
-- Implementation proceeds through documentation, data-repository layout migration, local core, Terraform foundation, local full/GitOps, AWS dev preparation, AWS dev smoke testing, and finally production readiness.
+- Implementation proceeds through documentation, data-repository layout migration, local core, Terraform foundation, local full/GitOps, AWS dev preparation, AWS dev smoke testing, and finally production readiness. The owner has authorized the current local-only Terraform phase (foundation applied to LocalStack); AWS dev preparation and later phases remain future design pending separate authorization.
 
 ## Testing Decisions
 
@@ -308,9 +314,10 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 - Release contract tests validate required immutable identifiers and reject tags without digests, missing checksums, mutable Glue paths, and production references not previously accepted in dev.
 - Infrastructure release validation performs read-only checks against the source commit, ECR digest, S3 artifact, and artifact checksum.
 - Terraform modules use formatting, validation, native Terraform tests where useful, linting, and security configuration scanning. Broad cloud integration tests are deferred until an AWS test environment exists.
+- Budget input contract coverage is a mandatory exception to "native Terraform tests where useful": native mocked Terraform contract tests must exercise the budget inputs even though the Budgets API itself is unsupported locally and Budgets are disabled during local apply. These tests must cover valid inputs (positive mandatory budget amount, non-empty valid notification email, and all four thresholds 50 percent actual, 80 percent forecast, 100 percent actual, 120 percent actual), missing required inputs (amount or email absent must fail validation), and invalid required inputs (non-positive or non-numeric amount, empty or malformed email must fail validation), for both dev and prod variants. Local dummy supplied inputs are used as test fixtures; this local coverage does not replace real deployment inputs in the future AWS phase, and static-only or lint/scan coverage of the Budgets API does not waive these input tests.
 - Helm and Kubernetes changes are rendered and schema-validated before reconciliation. Argo Applications are checked for allowed repositories, destinations, sync policy, and dependency waves.
 - Local core is the required end-to-end development gate. Local full proves management-to-data reconciliation, secret delivery, metrics, logs, and dashboards.
-- AWS dev smoke testing is required before any component is labeled AWS-runtime-verified. It covers network access, pod identity, Glue-to-RDS connectivity, encrypted S3 writes, Trino reads, logging, and release rollback.
+- AWS dev smoke testing is required before any component is labeled AWS-runtime-verified. It covers network access, pod identity, Glue-to-RDS connectivity, encrypted S3 writes, Trino reads, logging, and release rollback. It is a future-phase gate: absence of AWS evidence must not block acceptance of local-only tasks, which are gated on LocalStack acceptance instead.
 - Production readiness requires an RDS restore exercise, DataHub index rebuild exercise, cluster reconstruction evidence, Iceberg catalog recovery runbook, configured maintenance retention, budget inputs, and protected release workflow.
 - Resource sizing is validated through observed CPU, memory, worker utilization, job duration, and connection metrics. Larger defaults are not introduced without evidence.
 
@@ -327,7 +334,7 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 - Regional failover, cross-region S3 replication, and multi-account disaster recovery.
 - Automatic dev shutdown or environment destruction.
 - RDS Proxy, managed backup orchestration, cluster-volume backup tooling, policy-as-code engines, infrastructure cost estimation, and large Terraform integration-test frameworks.
-- Production deployment or AWS runtime verification before real AWS resources and required deployment inputs are available.
+- Production deployment or AWS runtime verification before real AWS resources and required deployment inputs are available. Any real AWS apply is out of scope for the current phase; Terraform in this phase targets LocalStack exclusively.
 - Pipeline-specific business SLAs and business data-quality rules.
 - Notification-channel implementation beyond retaining the operational requirement and integration seam.
 
@@ -339,4 +346,4 @@ Development will begin locally with LocalStack Pro, PostgreSQL, and k3d. Terrafo
 - The local environment proves orchestration and data semantics, not managed AWS runtime parity. Documentation and status reporting must preserve that distinction.
 - The current data repository is clean before migration. Generated CSV fixtures are already untracked and should remain so.
 - Writing the infrastructure repository requires that repository to be added as a writable workspace or separately authorized when implementation begins.
-- Implementation must not begin until the platform owner explicitly confirms that the shared understanding is correct and authorizes work.
+- Implementation must not begin until the platform owner explicitly confirms that the shared understanding is correct and authorizes work. The owner authorized the local-only Terraform phase (tasks #11/#12 against LocalStack) on 2026-10-03; all AWS-runtime phases remain unauthorized future design. Infrastructure-only changes in this phase require no pipeline runtime change.
